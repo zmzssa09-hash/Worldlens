@@ -52,6 +52,14 @@ const kstDay = kst.toISOString().slice(0, 10);
 const morningKey = `briefing_morning_${kstDay}`;
 const morningDue = kst.getUTCHours() >= 7 && !getMeta(morningKey);
 
+// --quick: 코드만 고쳐 올렸을 때 — 뉴스 수집·AI 분석·번역은 건너뛰고 지금 데이터로 사이트만 다시 만듦 (몇 분 → 1분 안팎)
+// 뉴스는 20분 간격 갱신이 계속 채워 줌
+if (process.argv.includes('--quick')) {
+  const b = buildSite();
+  console.log(`[빠른 배포] 수집·분석 없이 사이트만 다시 만듦: 사건 ${b.events}개, 데이터 파일 ${b.files}개`);
+  process.exit(0);
+}
+
 const briefing = process.argv.includes('--briefing') || morningDue ? 'force' : 'if-missing';
 const report = await refresh({ analyze: true, briefing });
 if (morningDue) setMeta(morningKey, '1');
