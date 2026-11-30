@@ -33,6 +33,8 @@
       fl_title: '따라가는 사건', fl_new: (n) => `새 보도 ${n}건`, fl_same: '새 보도 없음', fl_note: '이 기기에만 저장돼요.',
       install: '앱으로 설치', install_done: '설치했어요. 홈 화면에서 열 수 있어요.',
       cat_label: '주제', cat_filter: '주제 필터', cats: {'politics':'정치·외교','conflict':'분쟁·안보','economy':'경제','tech':'과학·기술','climate':'환경·재난','health':'건강','society':'사회','culture':'문화·스포츠','other':'기타'},
+      rel_title: '이어진 사건', rel_back: '이 사건과 이어진 앞뒤 사건이에요', chk_title: '처음 세운 추리, 맞았을까?', verdict: { 적중: '적중', 빗나감: '빗나감' }, chk_pending: (n, d) => `${d}에 세운 추리 ${n}개는 아직 판정 전이에요. 새 보도가 쌓이면 AI가 맞았는지 확인해요.`, hit_rate: (p, n) => `WorldLens 추리 적중률 ${p}% (판정 ${n}건)`,
+      heat_label: '중요도', heat_filter: '중요도 필터', heat_up: (h) => `${h} 이상`,
     },
     en: {
       q_eyebrow: '30-second summary', q_title: '3 things to know about the world today',
@@ -65,6 +67,8 @@
       fl_title: 'Events you follow', fl_new: (n) => `${n} new report${n > 1 ? 's' : ''}`, fl_same: 'No new reports', fl_note: 'Saved on this device only.',
       install: 'Install app', install_done: 'Installed — open it from your home screen.',
       cat_label: 'Topic', cat_filter: 'Topic filter', cats: {'politics':'Politics','conflict':'Conflict & security','economy':'Economy','tech':'Science & tech','climate':'Climate & disasters','health':'Health','society':'Society','culture':'Culture & sports','other':'Other'},
+      rel_title: 'Linked events', rel_back: 'An event connected to this one', chk_title: 'Did the first theories hold up?', verdict: { 적중: 'Confirmed', 빗나감: 'Missed' }, chk_pending: (n, d) => `${n} theor${n > 1 ? 'ies' : 'y'} from ${d} not judged yet. The AI checks them as new reports come in.`, hit_rate: (p, n) => `WorldLens theory hit rate ${p}% (${n} judged)`,
+      heat_label: 'Importance', heat_filter: 'Importance filter', heat_up: (h) => `${h} or higher`,
     },
     ja: {
       q_eyebrow: '30秒まとめ', q_title: '今日、世界で知っておきたい3つのこと',
@@ -97,6 +101,8 @@
       fl_title: 'フォロー中の出来事', fl_new: (n) => `新しい報道 ${n}件`, fl_same: '新しい報道なし', fl_note: 'この端末にだけ保存されます。',
       install: 'アプリとしてインストール', install_done: 'インストールしました。ホーム画面から開けます。',
       cat_label: 'テーマ', cat_filter: 'テーマで絞り込み', cats: {'politics':'政治・外交','conflict':'紛争・安全保障','economy':'経済','tech':'科学・技術','climate':'環境・災害','health':'健康','society':'社会','culture':'文化・スポーツ','other':'その他'},
+      rel_title: 'つながる出来事', rel_back: 'この出来事とつながる前後の出来事です', chk_title: '最初の推理は当たった？', verdict: { 적중: '的中', 빗나감: '外れ' }, chk_pending: (n, d) => `${d}に立てた推理${n}件はまだ判定前です。新しい報道が集まるとAIが確かめます。`, hit_rate: (p, n) => `WorldLens推理の的中率 ${p}%（判定${n}件）`,
+      heat_label: '重要度', heat_filter: '重要度で絞り込み', heat_up: (h) => `${h}以上`,
     },
     zh: {
       q_eyebrow: '30秒速览', q_title: '今天必须知道的3件世界大事',
@@ -129,6 +135,8 @@
       fl_title: '关注的事件', fl_new: (n) => `新报道 ${n} 篇`, fl_same: '暂无新报道', fl_note: '仅保存在本设备上。',
       install: '安装应用', install_done: '已安装，可从主屏幕打开。',
       cat_label: '主题', cat_filter: '主题筛选', cats: {'politics':'政治·外交','conflict':'冲突·安全','economy':'经济','tech':'科技','climate':'环境·灾害','health':'健康','society':'社会','culture':'文化·体育','other':'其他'},
+      rel_title: '相关联的事件', rel_back: '与此事前后相连的事件', chk_title: '最初的推理准吗？', verdict: { 적중: '命中', 빗나감: '落空' }, chk_pending: (n, d) => `${d}提出的${n}条推理尚未判定，新报道积累后 AI 会核对。`, hit_rate: (p, n) => `WorldLens 推理命中率 ${p}%（已判定 ${n} 条）`,
+      heat_label: '重要度', heat_filter: '重要度筛选', heat_up: (h) => `${h}及以上`,
     },
     fr: {
       q_eyebrow: 'Résumé en 30 secondes', q_title: '3 choses à savoir sur le monde aujourd’hui',
@@ -161,6 +169,8 @@
       fl_title: 'Événements suivis', fl_new: (n) => `${n} nouvel${n > 1 ? 's' : ''} article${n > 1 ? 's' : ''}`, fl_same: 'Rien de nouveau', fl_note: 'Enregistré sur cet appareil uniquement.',
       install: 'Installer l’appli', install_done: 'Installée : ouvrez-la depuis l’écran d’accueil.',
       cat_label: 'Thème', cat_filter: 'Filtre par thème', cats: {'politics':'Politique','conflict':'Conflits et sécurité','economy':'Économie','tech':'Sciences et tech','climate':'Climat et catastrophes','health':'Santé','society':'Société','culture':'Culture et sport','other':'Autres'},
+      rel_title: 'Événements liés', rel_back: 'Un événement lié à celui-ci', chk_title: 'Les premières hypothèses se sont-elles vérifiées ?', verdict: { 적중: 'Vérifiée', 빗나감: 'Démentie' }, chk_pending: (n, d) => `${n} hypothèse${n > 1 ? 's' : ''} du ${d} pas encore jugée${n > 1 ? 's' : ''}. L’IA vérifie à mesure que de nouveaux articles arrivent.`, hit_rate: (p, n) => `Taux de réussite des hypothèses WorldLens : ${p} % (${n} jugées)`,
+      heat_label: 'Importance', heat_filter: 'Filtre par importance', heat_up: (h) => `${h} et plus`,
     },
   };
   for (const [lang, strings] of Object.entries(X)) Object.assign(window.WL_I18N[lang], strings);

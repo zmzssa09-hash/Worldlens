@@ -1,6 +1,6 @@
 // Claude API로 사건 분석·브리핑 생성 (ANTHROPIC_API_KEY가 있을 때만 사용)
 import Anthropic from '@anthropic-ai/sdk';
-import { SYSTEM_PROMPT, FIELD_GUIDE, EVENT_SCHEMA, BRIEFING_SCHEMA, eventPrompt, briefingPrompt } from './prompts.js';
+import { SYSTEM_PROMPT, FIELD_GUIDE, EVENT_SCHEMA, BRIEFING_SCHEMA, eventPrompt, briefingPrompt, VERDICT_SCHEMA, VERDICT_GUIDE, verdictPrompt } from './prompts.js';
 
 export const MODEL = process.env.WORLDLENS_MODEL || 'claude-opus-5-5';
 const EFFORT = process.env.WORLDLENS_EFFORT || 'medium';
@@ -36,10 +36,16 @@ async function askJson(userContent, schema, guide = '') {
   return JSON.parse(text);
 }
 
-export async function analyzeEvent(event, articles) {
+// candidates: '이어진 사건' 후보 (최근 다른 사건 [{ id, title }])
+export async function analyzeEvent(event, articles, candidates = []) {
   // 기사가 아주 많으면 최근 기사 위주로 40건까지 (매체 다양성은 유지)
   const picked = pickDiverse(articles, 40);
-  return askJson(eventPrompt(event, picked), EVENT_SCHEMA, FIELD_GUIDE);
+  return askJson(eventPrompt(event, picked, candidates), EVENT_SCHEMA, FIELD_GUIDE);
+}
+
+// 예전 가설을 그 뒤 기사로 판정 (적중·빗나감·판단 보류)
+export async function judgeHypotheses(hyps, articles) {
+  return askJson(verdictPrompt(hyps, pickDiverse(articles, 25)), VERDICT_SCHEMA, VERDICT_GUIDE);
 }
 
 export async function makeBriefing(events) {

@@ -1,5 +1,5 @@
 // 화면에 보낼 데이터 모양 만들기 — 정적 파일 만들기(build.js)에서 사용
-import { db, listEvents, getEvent, articlesForEvent, getAnalysis, getBriefing, getMeta, counts } from './db.js';
+import { db, listEvents, getEvent, articlesForEvent, getAnalysis, getBriefing, getMeta, counts, hypothesisLogFor, hypothesisStats } from './db.js';
 import { modeInfo, todayKey, localTitle } from './analyzer/index.js';
 import { SOURCES, SOURCE_BY_ID, LANGS, BASE_LANG, countryName, outletName } from './sources.js';
 import { guessCategory } from './category.js';
@@ -140,6 +140,7 @@ export function statusData() {
     translator: process.env.ANTHROPIC_API_KEY ? 'claude' : 'free',
     translation_pending: parse(getMeta('translation_pending'), {}),
     ai_error: parse(getMeta('last_ai_error'), null),
+    hyp_stats: hypothesisStats(), // 가설 적중 기록: { hit, miss, pending }
     site: SITE_INFO,
   };
 }
@@ -264,6 +265,41 @@ export function eventDetail(id, lang) {
     ...eventCard(e, lang),
     analysis: withManualHypotheses(e.id, localizeAnalysis(a?.data, lang), lang),
     analysis_lang: a?.lang ?? null,
+    related: relatedEvents(e.id, a?.data, lang),
+    hypothesis_checks: hypothesisChecks(e.id, lang),
     articles,
   };
+}
+
+// 이어진 사건: 이 사건 분석이 고른 것(관계 설명 포함) + 다른 사건 분석이 이 사건을 고른 것(거꾸로)
+// 지워졌거나 사이트에 상세 페이지가 없는 사건은 뺌 (builtIds: 이번에 만드는 상세 페이지 목록)
+let builtIds = null;
+export function setBuiltEventIds(ids) { builtIds = ids; }
+function relatedEvents(id, data, lang) {
+  const ok = (rid) => rid !== id && (!builtIds || builtIds.has(rid)) && getEvent(rid);
+  const card = (rid, relation, back) => {
+    const ev = getEvent(rid);
+    return { id: rid, title: localTitle(ev, lang), relation: relation || null, back, importance: importanceOf(ev).level, last_updated: ev.last_updated };
+  };
+  const out = new Map();
+  for (const r of data?.related || []) if (ok(r.event_id) && !out.has(r.event_id)) out.set(r.event_id, card(r.event_id, r.relation, false));
+  // 거꾸로: 다른 사건 분석의 related에 이 사건 번호가 있는 경우
+  const rows = db.prepare(`SELECT event_id, json FROM event_analysis WHERE lang = ? AND mode = 'ai' AND json LIKE ?`).all(BASE_LANG, `%"event_id":${id}%`);
+  for (const row of rows) {
+    const rid = row.event_id;
+    if (out.has(rid) || !ok(rid)) continue;
+    if ((parse(row.json, {}).related || []).some((r) => r.event_id === id)) out.set(rid, card(rid, null, true));
+  }
+  return [...out.values()].slice(0, 5);
+}
+
+// 가설 적중 기록: 처음 세운 추리와 판정 (적중·빗나감만, 다른 언어는 옮긴 것이 있을 때만)
+function hypothesisChecks(id, lang) {
+  const rows = hypothesisLogFor(id);
+  if (!rows.length) return null;
+  const decided = rows.filter((r) => r.verdict === '적중' || r.verdict === '빗나감').map((r) => {
+    const t = lang === BASE_LANG ? r : parse(r.i18n, {})[lang];
+    return t?.title ? { title: t.title, note: t.note || '', verdict: r.verdict, created_at: r.created_at, judged_at: r.judged_at } : null;
+  }).filter(Boolean);
+  return { since: rows[0].created_at, total: rows.length, pending: rows.filter((r) => r.verdict !== '적중' && r.verdict !== '빗나감').length, decided };
 }

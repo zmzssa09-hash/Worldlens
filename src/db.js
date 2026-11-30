@@ -224,3 +224,40 @@ export function noteAiError(where, err) {
   const msg = String(err?.message || err).replace(/sk-ant-[\w-]+/g, '[키]').slice(0, 300);
   setMeta('last_ai_error', JSON.stringify({ at: new Date().toISOString(), where, status: err?.status ?? null, msg }));
 }
+
+// ── 가설 적중 기록 ──
+// 사건마다 처음 세운 '숨은 이유 추리'를 따로 남겨 두고(분석이 다시 돌면 가설이 바뀌므로), 나중 보도로 판정함
+// 사건이 3주 지나 지워져도 기록은 남김 → 사이트 전체 적중률 계산용
+db.exec(`
+  CREATE TABLE IF NOT EXISTS hypothesis_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL,        -- 가설을 세운 때 (이 시각 뒤의 기사로 판정)
+    title TEXT NOT NULL,
+    theory TEXT NOT NULL,
+    plausibility TEXT,
+    verdict TEXT,                    -- NULL(아직) / 적중 / 빗나감 / 판단 보류
+    note TEXT,                       -- 판정 이유 (한국어)
+    i18n TEXT NOT NULL DEFAULT '{}', -- 다른 언어로 옮긴 제목·판정 이유 { en: { title, note }, ... }
+    checked_at TEXT,
+    judged_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_hyplog_event ON hypothesis_log(event_id);
+`);
+
+export function hasHypothesisLog(eventId) {
+  return !!db.prepare('SELECT 1 FROM hypothesis_log WHERE event_id = ? LIMIT 1').get(eventId);
+}
+export function logHypotheses(eventId, hyps, createdAt = new Date().toISOString()) {
+  const ins = db.prepare('INSERT INTO hypothesis_log (event_id, created_at, title, theory, plausibility) VALUES (?, ?, ?, ?, ?)');
+  for (const h of hyps) if (h?.title && h?.theory) ins.run(eventId, createdAt, h.title, h.theory, h.plausibility || null);
+}
+export function hypothesisLogFor(eventId) {
+  return db.prepare('SELECT * FROM hypothesis_log WHERE event_id = ? ORDER BY id').all(eventId);
+}
+export function hypothesisStats() {
+  const r = db.prepare(`SELECT
+    SUM(verdict = '적중') AS hit, SUM(verdict = '빗나감') AS miss,
+    SUM(verdict IS NULL OR verdict = '판단 보류') AS pending FROM hypothesis_log`).get();
+  return { hit: r.hit || 0, miss: r.miss || 0, pending: r.pending || 0 };
+}

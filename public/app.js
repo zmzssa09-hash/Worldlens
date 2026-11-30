@@ -193,6 +193,8 @@ function cardHtml(e, { fav = false, dayMeta = false, date = '' } = {}) {
 // ── 홈 ──
 let currentRegion = '';
 let currentCat = '';
+// 중요도 필터: 0 전체 · 2 '중요' 이상 · 3 '매우 중요'만 (바쁜 사람은 큰 뉴스만 보고 끝낼 수 있게)
+let currentHeat = 0;
 // 검색: 띄어 쓴 낱말이 모두 들어간 사건만 (제목·한 줄 요약·영어 원문 제목·나라·지역·주제에서 찾음)
 let searchQ = new URLSearchParams(location.search).get('q') || '';
 let homeCache = null; // 검색어를 칠 때마다 파일을 다시 받지 않도록 마지막 데이터를 기억
@@ -241,7 +243,9 @@ async function renderHome(useCache = false) {
   if (currentCat && !catCounts[currentCat]) currentCat = '';
   const words = norm(searchQ).split(/\s+/).filter(Boolean);
   document.body.classList.toggle('searching', words.length > 0); // 검색 중에는 요약·브리핑을 숨겨 결과가 바로 보이게
-  const picked = (currentCat ? inRegion.filter((e) => e.category === currentCat) : inRegion).filter((e) => !words.length || matchesSearch(e, words));
+  const inCat = currentCat ? inRegion.filter((e) => e.category === currentCat) : inRegion;
+  const heatCount = (min) => inCat.filter((e) => heatLevel(e) >= min).length;
+  const picked = inCat.filter((e) => !currentHeat || heatLevel(e) >= currentHeat).filter((e) => !words.length || matchesSearch(e, words));
   const data = { region_counts: all.region_counts, events: picked }; // 관심사 순서로 정렬한 뒤 60개로 자름 (아래)
   const s = window.__status;
   const today = new Date().toLocaleDateString(LOCALE(), { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
@@ -301,12 +305,19 @@ async function renderHome(useCache = false) {
       <span class="chips-label">${esc(T.cat_label)}</span>
       <button class="chip cat" aria-pressed="${!currentCat}" data-c="">${esc(T.all)} <span class="c">${inRegion.length}</span></button>
       ${CAT_ORDER.filter((c) => catCounts[c]).map((c) => `<button class="chip cat" data-cat="${c}" data-c="${c}" aria-pressed="${currentCat === c}">${esc(T.cats[c])} <span class="c">${catCounts[c]}</span></button>`).join('')}
+    </div>
+    <div class="chips heat-chips" role="group" aria-label="${esc(T.heat_filter)}">
+      <span class="chips-label">${esc(T.heat_label)}</span>
+      <button class="chip heatf" aria-pressed="${!currentHeat}" data-h="0">${esc(T.all)} <span class="c">${inCat.length}</span></button>
+      <button class="chip heatf" aria-pressed="${currentHeat === 3}" data-h="3">🔥🔥🔥 ${esc(T.heat[2])} <span class="c">${heatCount(3)}</span></button>
+      <button class="chip heatf" aria-pressed="${currentHeat === 2}" data-h="2">🔥🔥 ${esc(T.heat_up(T.heat[1]))} <span class="c">${heatCount(2)}</span></button>
     </div>` : '';
-  $('#world').querySelectorAll('.chip:not(.cat)').forEach((c) => c.addEventListener('click', () => { currentRegion = c.dataset.r; renderHome(); }));
+  $('#world').querySelectorAll('.chip.heatf').forEach((c) => c.addEventListener('click', () => { currentHeat = Number(c.dataset.h); renderHome(); }));
+  $('#world').querySelectorAll('.chip:not(.cat):not(.heatf)').forEach((c) => c.addEventListener('click', () => { currentRegion = c.dataset.r; renderHome(); }));
   $('#world').querySelectorAll('.chip.cat').forEach((c) => c.addEventListener('click', () => { currentCat = c.dataset.c; renderHome(); }));
 
   $('#events-title').textContent = words.length ? T.search_title(searchQ, picked.length)
-    : (currentRegion ? T.events_region(T.regions[currentRegion]) : T.events_title) + (currentCat ? ` · ${T.cats[currentCat]}` : '');
+    : (currentRegion ? T.events_region(T.regions[currentRegion]) : T.events_title) + (currentCat ? ` · ${T.cats[currentCat]}` : '') + (currentHeat ? ` · ${currentHeat === 3 ? T.heat[2] : T.heat_up(T.heat[1])}` : '');
   $('#sort-note').textContent = T.sort_note;
   // 관심 지역: 그 지역 사건을 앞으로 (전체 보기일 때만)
   const favs = FAV || [];
@@ -383,6 +394,8 @@ function showOnboarding() {
 const TAB_KEYS = ['story', 'facts', 'views', 'hypo', 'timeline'];
 let currentTab = null;
 async function renderEvent() {
+  // 가설 탭의 사이트 전체 적중률(status.json)을 그리려면 상태가 먼저 있어야 함
+  if (!window.__status) { try { window.__status = await api.status(); } catch { /* 없으면 적중률만 빼고 그림 */ } }
   const params = new URLSearchParams(location.search);
   const id = Number(params.get('id'));
   currentTab ??= TAB_KEYS.includes(params.get('tab')) ? params.get('tab') : 'story';
@@ -412,6 +425,7 @@ async function renderEvent() {
       </div>
     </div>
     ${glanceHtml(e, a)}
+    ${relatedHtml(e.related)}
     ${chartHtml(e.articles)}
     ${e.analysis_lang && e.analysis_lang !== LANG ? `<p class="notice" style="max-width:820px">${esc(T.analysis_pending_lang)}</p>` : ''}
     ${e.analysis_mode === 'demo' ? `<p class="notice" style="max-width:820px">${T.demo_analysis}</p>` : ''}
@@ -420,7 +434,7 @@ async function renderEvent() {
     <div class="panel" data-panel="story">${storyHtml(a.story)}</div>
     <div class="panel" data-panel="facts">${factsHtml(a.facts)}</div>
     <div class="panel" data-panel="views">${viewsHtml(a)}</div>
-    <div class="panel" data-panel="hypo">${hypoHtml(a)}</div>
+    <div class="panel" data-panel="hypo">${checksHtml(e.hypothesis_checks)}${hypoHtml(a)}</div>
     <div class="panel" data-panel="timeline">${timelineHtml(e.articles)}</div>`;
 
   // 따라가는 사건이면: 이번에 본 기사 수를 기억 → 홈의 '새 보도 N건'이 사라짐
@@ -540,6 +554,26 @@ function viewsHtml(a) {
 }
 // 가설: 숨은 이유 추리 — 맨 위 추리 결론, 가설마다 이름·그럴듯함·추리·단서·허점
 // 데모 분석(규칙)으로는 만들 수 없어서 AI 분석이 끝난 사건에만 나옴
+// 이어진 사건: AI가 원인·결과·보복·후속 조치처럼 실제로 이어졌다고 본 사건 (거꾸로 이어진 것도)
+function relatedHtml(list) {
+  if (!list?.length) return '';
+  return `<section class="related"><h2>🔗 ${esc(T.rel_title)}</h2><ul>${list.map((r) => `<li><a href="/event?id=${r.id}">
+      <span class="rel-t">${'🔥'.repeat(r.importance || 1)} ${esc(r.title)}</span>
+      <span class="rel-why">${esc(r.relation || T.rel_back)}</span><span class="muted rel-ago">${esc(ago(r.last_updated))}</span></a></li>`).join('')}</ul></section>`;
+}
+
+// 가설 적중 기록: 처음 세운 추리가 그 뒤 보도로 맞았는지 (사이트 전체 적중률도 함께)
+function checksHtml(c) {
+  const st = window.__status?.hyp_stats;
+  const total = st ? st.hit + st.miss : 0;
+  const rate = total >= 5 ? `<p class="hit-rate">🎯 ${esc(T.hit_rate(Math.round((st.hit / total) * 100), total))}</p>` : '';
+  if (!c) return rate;
+  const items = c.decided.map((d) => `<li class="chk ${d.verdict === '적중' ? 'hit' : 'miss'}"><b>${d.verdict === '적중' ? '✅' : '❌'} ${esc(T.verdict[d.verdict])}</b>
+      <span class="chk-t">${esc(d.title)}</span>${d.note ? `<span class="chk-n">${esc(d.note)}</span>` : ''}</li>`).join('');
+  return `${rate}<section class="checks"><h3>${esc(T.chk_title)}</h3>
+    ${items ? `<ul>${items}</ul>` : ''}${c.pending ? `<p class="muted">${esc(T.chk_pending(c.pending, fmtDay(c.since)))}</p>` : ''}</section>`;
+}
+
 function hypoHtml(a) {
   const hs = (a.hypotheses || []).filter((h) => h.title && h.theory);
   if (!hs.length) return `<p class="hypo-note">${esc(T.hy_need_ai)}</p>`;

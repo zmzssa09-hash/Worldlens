@@ -1,7 +1,7 @@
 // OpenAI로 사건 분석·브리핑 생성 (OPENAI_API_KEY가 있고 Claude 키가 없을 때 사용)
 // claude.js와 같은 프롬프트·같은 JSON 구조(EVENT_SCHEMA)를 써서 화면·번역은 그대로 동작
 import OpenAI from 'openai';
-import { SYSTEM_PROMPT, FIELD_GUIDE, EVENT_SCHEMA, BRIEFING_SCHEMA, eventPrompt, briefingPrompt } from './prompts.js';
+import { SYSTEM_PROMPT, FIELD_GUIDE, EVENT_SCHEMA, BRIEFING_SCHEMA, eventPrompt, briefingPrompt, VERDICT_SCHEMA, VERDICT_GUIDE, verdictPrompt } from './prompts.js';
 
 // 모델: WORLDLENS_OPENAI_MODEL로 정할 수 있고, 없으면 계정에서 쓸 수 있는 것 중 앞쪽부터 고름
 // (모델 이름이 바뀌거나 계정에 없는 모델이어도 멈추지 않게)
@@ -41,9 +41,15 @@ async function askJson(userContent, schema, name, guide = '') {
   return JSON.parse(choice?.message?.content || '');
 }
 
-export async function analyzeEvent(event, articles) {
+// candidates: '이어진 사건' 후보 (최근 다른 사건 [{ id, title }])
+export async function analyzeEvent(event, articles, candidates = []) {
   // 기사가 아주 많으면 매체가 고르게 섞이도록 40건까지
-  return askJson(eventPrompt(event, pickDiverse(articles, 40)), EVENT_SCHEMA, 'event_analysis', FIELD_GUIDE);
+  return askJson(eventPrompt(event, pickDiverse(articles, 40), candidates), EVENT_SCHEMA, 'event_analysis', FIELD_GUIDE);
+}
+
+// 예전 가설을 그 뒤 기사로 판정 (적중·빗나감·판단 보류)
+export async function judgeHypotheses(hyps, articles) {
+  return askJson(verdictPrompt(hyps, pickDiverse(articles, 25)), VERDICT_SCHEMA, 'hypothesis_verdicts', VERDICT_GUIDE);
 }
 
 export async function makeBriefing(events) {

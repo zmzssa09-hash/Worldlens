@@ -11,7 +11,8 @@ export const SYSTEM_PROMPT = `당신은 WorldLens의 국제뉴스 분석가입�
 5. 가설은 "숨은 이유 추리"입니다. 탐정처럼 보도 속 단서를 모아 "겉으로 드러난 것 말고 이런 속사정이 있는 건 아닐까?"를 대담하게 추리하되, 단서는 제공된 기사에서만 가져오고 반드시 허점(맞지 않는 단서)을 함께 씁니다. 그럴듯함은 솔직하게 매기고, 억지스러우면 낮음을 씁니다. 공인·정부·기업만 다루고 일반인을 지목하지 않으며, 범죄를 사실처럼 단정하지 않고, 인종·종교·민족을 겨냥한 음모론은 쓰지 않습니다.
 6. 문장은 짧고 쉬운 한국어로 씁니다. 전문 용어는 처음 나올 때 짧게 풀어 줍니다. 인명·지명은 한국어 표기 뒤에 필요하면 원어를 괄호로 붙입니다.`;
 
-export function eventPrompt(event, articles) {
+// candidates: '이어진 사건'을 고를 후보 — 최근 다른 사건 [{ id, title }]
+export function eventPrompt(event, articles, candidates = []) {
   const lines = articles.map((a, i) => [
     `[${i + 1}] 매체 id: ${a.source_id} (${outletName(a.source_id, 'ko')}, ${countryName(a.country, 'ko')}${a.state_media ? ', 국영 매체' : ''}) · ${a.published_at.slice(0, 16).replace('T', ' ')} UTC`,
     `제목: ${a.title}`,
@@ -21,7 +22,7 @@ export function eventPrompt(event, articles) {
 혹시 이 사건과 관계없는 기사가 섞여 있으면 분석에서 빼고 무시하세요.
 
 ${lines.join('\n\n')}
-
+${candidates.length ? `\n최근 다른 사건 목록 (related를 고를 때만 씀. 이 사건과 직접 이어진 것만):\n${candidates.map((c) => `[id ${c.id}] ${c.title}`).join('\n')}\n` : ''}
 이 사건을 분석해 주세요.`;
 }
 
@@ -57,6 +58,7 @@ export const EVENT_SCHEMA = obj({
   hypotheses: { type: 'array', items: obj({ title: str, theory: str, clues: strArr, counter: str, plausibility: { type: 'string', enum: ['낮음', '중간', '높음'] }, sources: strArr }) },
   story: obj({ background: str, what_happened: str, why_it_matters: str, what_to_watch: str }),
   keywords: strArr,
+  related: { type: 'array', items: obj({ event_id: { type: 'integer' }, relation: str }) },
 });
 
 export const BRIEFING_SCHEMA = obj({
@@ -91,4 +93,35 @@ export const FIELD_GUIDE = `필드 안내:
   · 가설의 모든 문장(title·theory·clues·counter·hypothesis_summary)은 사이트 말투대로 "~해요/~예요" 체로 씀 ("~이다/~한다" 체 금지)
 - hypothesis_summary: 추리 결론 1~2문장 — 어느 가설이 가장 그럴듯해 보이는지, 무엇이 밝혀지면 확인될지
 - story: '3분 만에 이해하기' — background(배경), what_happened(무슨 일이), why_it_matters(왜 중요한가), what_to_watch(앞으로 볼 것). 각 2~4문장
-- keywords: 한국어 핵심어 3~6개`;
+- keywords: 한국어 핵심어 3~6개
+- related: '이어진 사건' 0~3개 — '최근 다른 사건 목록'에서 이 사건과 원인·결과·보복·후속 조치·같은 협상의 다른 단계처럼 실제로 이어진 것만 고름. 같은 나라·같은 주제라는 것만으로는 고르지 말 것. 확실하지 않으면 빈 배열
+  · event_id: 목록의 id 그대로 / relation: 어떻게 이어졌는지 한 문장, "~해요" 체, 그 사건을 주어로 (예: "이 공격에 대한 러시아의 보복 공습이에요", "같은 평화 협상의 앞 단계예요")`;
+
+// ── 가설 판정: 예전에 세운 '숨은 이유 추리'가 그 뒤 나온 보도로 맞았는지 ──
+export const VERDICTS = ['적중', '빗나감', '판단 보류'];
+export const VERDICT_SCHEMA = obj({
+  verdicts: { type: 'array', items: obj({ index: { type: 'integer' }, verdict: { type: 'string', enum: VERDICTS }, note: str }) },
+});
+export const VERDICT_GUIDE = `가설 판정 원칙:
+- 예전에 세운 추리를, 그 뒤에 나온 기사만 근거로 판정합니다. 기사에 없는 내용으로 판정하지 않습니다.
+- 적중: 뒤의 보도가 그 추리의 핵심을 뒷받침함 / 빗나감: 뒤의 보도가 그 추리와 어긋나거나 다른 이유가 밝혀짐 / 판단 보류: 아직 근거가 부족함
+- 애매하면 판단 보류를 씁니다. 억지로 적중이나 빗나감을 고르지 않습니다.
+- note: 판정 이유 한 문장, "~해요" 체, 근거가 된 매체 이름을 괄호로 밝힘 (예: "백악관이 이사회에 연락한 사실이 확인됐어요 (뉴욕타임스)")`;
+
+export function verdictPrompt(hyps, articles) {
+  const h = hyps.map((x, i) => `[가설 ${i}] ${x.title} — ${x.theory}`).join('\n');
+  const a = articles.map((x, i) => [
+    `[${i + 1}] ${outletName(x.source_id, 'ko')} (${countryName(x.country, 'ko')}) · ${x.published_at.slice(0, 16).replace('T', ' ')} UTC`,
+    `제목: ${x.title}`,
+    x.summary ? `요약: ${x.summary}` : '',
+  ].filter(Boolean).join('\n')).join('\n\n');
+  return `예전에 이 사건에 대해 세운 '숨은 이유 추리'입니다.
+
+${h}
+
+그 뒤에 나온 기사들입니다.
+
+${a}
+
+각 가설을 판정해 주세요. index는 [가설 N]의 N입니다.`;
+}

@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { LANGS } from './sources.js';
 import {
   statusData, briefingData, shownEvents, eventsData, eventDetail, eventCard,
-  poolEvents, archiveDays, slimArticles, kstDate, FULL_DAYS, KEEP_DAYS, DB_DAYS, RECENT_CAP, OLD_CAP,
+  poolEvents, archiveDays, slimArticles, kstDate, FULL_DAYS, KEEP_DAYS, DB_DAYS, RECENT_CAP, OLD_CAP, setBuiltEventIds,
 } from './views.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -83,6 +83,7 @@ export function buildSite(outDir = DIST) {
   // 상세 페이지를 만들 사건: 홈 사건 + 최근 7일 날짜별 목록에 나온 사건
   const fullIds = new Set(events.map((e) => e.id));
   for (let i = 0; i < FULL_DAYS; i++) for (const x of (days[dateAgo(i)] || []).slice(0, RECENT_CAP)) fullIds.add(x.event.id);
+  setBuiltEventIds(fullIds); // '이어진 사건' 링크가 상세 페이지 있는 사건만 가리키게
   const byId = new Map(pool.map((e) => [e.id, e]));
 
   let files = 0;

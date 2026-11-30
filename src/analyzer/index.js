@@ -4,6 +4,7 @@
 import * as demo from './demo.js';
 import {
   db, listEvents, articlesForEvent, articleTitle, getAnalysis, saveAnalysis, markAnalyzed, saveBriefing, noteAiError,
+  hasHypothesisLog, logHypotheses,
 } from '../db.js';
 import { LANGS, BASE_LANG } from '../sources.js';
 import { translateJson, translationEnabled } from '../translator.js';
@@ -63,11 +64,19 @@ export async function analyzePending() {
     targets = events.slice(0, Math.min(MAX_AI_EVENTS, left));
   }
   let done = 0, failed = 0;
+  // '이어진 사건' 후보: 최근 주요 사건 80개의 제목 (AI가 이 목록에서만 고르게 → 없는 사건 번호를 지어내지 않게)
+  const pool = MODE === 'ai' ? recentEvents().slice(0, 80).map((x) => ({ id: x.id, title: localTitle(x, BASE_LANG) })) : [];
+  const poolIds = new Set(pool.map((x) => x.id));
   const one = async (e) => {
     try {
       const analysis = MODE === 'ai'
-        ? await claude.analyzeEvent(e, articlesForEvent(e.id))
+        ? await claude.analyzeEvent(e, articlesForEvent(e.id), pool.filter((x) => x.id !== e.id))
         : demo.analyzeEvent(e, articlesForEvent(e.id, BASE_LANG), BASE_LANG);
+      if (MODE === 'ai') {
+        analysis.related = (analysis.related || []).filter((r) => poolIds.has(r.event_id) && r.event_id !== e.id).slice(0, 3);
+        // 처음 세운 가설은 따로 남겨 둠 → 나중 보도로 적중 여부 판정 (다시 분석하면 가설이 바뀌므로)
+        if (analysis.hypotheses?.length && !hasHypothesisLog(e.id)) logHypotheses(e.id, analysis.hypotheses);
+      }
       saveAnalysis(e.id, BASE_LANG, analysis, MODE);
       markAnalyzed(e.id, MODE, e.article_count);
       if (MODE === 'ai') bumpAiCount();
@@ -91,6 +100,70 @@ export async function analyzePending() {
     }
   }
   return { done, failed, waiting: events.length - targets.length };
+}
+
+// 1-2) 가설 적중 판정: 처음 세운 '숨은 이유 추리'를 그 뒤 나온 보도로 판정 (적중·빗나감·판단 보류)
+// 가설을 세운 지 24시간이 지났고 그 뒤 기사가 3건 이상 있으면 판정. 판단 보류면 하루 뒤 다시, 14일 지나면 그만
+const JUDGE_PER_RUN = Number(process.env.WORLDLENS_JUDGE_PER_RUN || 3);
+const DECIDED = new Set(['적중', '빗나감']);
+export async function judgePending() {
+  if (MODE !== 'ai' || !claude?.judgeHypotheses) return { judged: 0 };
+  // 처음 한 번: 이미 있는 AI 분석의 가설을 기록 (기록 기능이 생기기 전에 만든 분석)
+  for (const row of db.prepare("SELECT event_id, json, created_at FROM event_analysis WHERE lang = ? AND mode = 'ai'").all(BASE_LANG)) {
+    if (hasHypothesisLog(row.event_id)) continue;
+    const h = JSON.parse(row.json).hypotheses;
+    if (Array.isArray(h) && h.some((x) => x?.title)) logHypotheses(row.event_id, h, row.created_at);
+  }
+  const now = Date.now();
+  const dayAgo = new Date(now - 24 * 3600e3).toISOString();
+  const tooOld = new Date(now - 14 * 86400e3).toISOString();
+  const open = "(verdict IS NULL OR verdict = '판단 보류')";
+  const cands = db.prepare(`SELECT event_id, MIN(created_at) AS created_at FROM hypothesis_log
+    WHERE ${open} AND created_at <= ? AND created_at >= ? AND (checked_at IS NULL OR checked_at <= ?) GROUP BY event_id`).all(dayAgo, tooOld, dayAgo);
+  const newer = db.prepare('SELECT COUNT(*) AS n FROM articles WHERE event_id = ? AND published_at > ?');
+  const left = Math.max(0, MAX_AI_PER_DAY - aiCountToday());
+  const picked = cands.map((c) => ({ ...c, n: newer.get(c.event_id, c.created_at).n }))
+    .filter((c) => c.n >= 3).sort((a, b) => b.n - a.n).slice(0, Math.min(JUDGE_PER_RUN, left));
+  const upd = db.prepare('UPDATE hypothesis_log SET verdict = ?, note = ?, i18n = ?, checked_at = ?, judged_at = ? WHERE id = ?');
+  const touch = db.prepare('UPDATE hypothesis_log SET checked_at = ? WHERE id = ?');
+  let judged = 0;
+  for (const c of picked) {
+    const rows = db.prepare(`SELECT * FROM hypothesis_log WHERE event_id = ? AND ${open} ORDER BY id`).all(c.event_id);
+    const arts = db.prepare('SELECT * FROM articles WHERE event_id = ? AND published_at > ? ORDER BY published_at').all(c.event_id, c.created_at);
+    const stamp = new Date().toISOString();
+    try {
+      const res = await claude.judgeHypotheses(rows.map((r) => ({ title: r.title, theory: r.theory })), arts);
+      bumpAiCount();
+      const seen = new Set();
+      for (const v of res.verdicts || []) {
+        const r = rows[v.index];
+        if (!r || seen.has(r.id)) continue;
+        seen.add(r.id);
+        const i18n = DECIDED.has(v.verdict) ? await translateVerdict(r.title, v.note) : {};
+        upd.run(v.verdict, v.note || null, JSON.stringify(i18n), stamp, DECIDED.has(v.verdict) ? stamp : null, r.id);
+        if (DECIDED.has(v.verdict)) judged++;
+      }
+      for (const r of rows) if (!seen.has(r.id)) touch.run(stamp, r.id);
+    } catch (err) {
+      console.warn(`[가설 판정 실패] 사건 ${c.event_id}: ${err.message}`);
+      noteAiError('judge', err);
+    }
+  }
+  // 번역이 막혀 비어 있던 판정 이유는 다음 갱신 때 다시 번역 (한 번에 10건)
+  for (const r of db.prepare("SELECT * FROM hypothesis_log WHERE verdict IN ('적중','빗나감') AND i18n = '{}' LIMIT 10").all()) {
+    const i18n = await translateVerdict(r.title, r.note);
+    if (Object.keys(i18n).length) db.prepare('UPDATE hypothesis_log SET i18n = ? WHERE id = ?').run(JSON.stringify(i18n), r.id);
+  }
+  return { judged, checked: picked.length };
+}
+// 판정된 가설의 제목·이유를 다른 언어로 (무료 번역 → 실패하면 그 언어는 비워 두고 나중에 다시)
+async function translateVerdict(title, note) {
+  const out = {};
+  if (!translationEnabled()) return out;
+  for (const lang of OTHER_LANGS) {
+    try { out[lang] = await translateJson({ title, note: note || '' }, lang); } catch { break; }
+  }
+  return out;
 }
 
 // 2) 다른 언어로 현지화 (기준 분석보다 오래됐거나 없는 것만)

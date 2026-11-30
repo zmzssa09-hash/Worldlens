@@ -6,7 +6,7 @@ import { collectAll } from './collector.js';
 import { clusterRecent } from './clusterer.js';
 import { translateArticles } from './translator.js';
 import {
-  analyzePending, buildBriefing, hasBriefingToday, localizeAnalyses, localizeBriefing, OTHER_LANGS, modeInfo,
+  analyzePending, judgePending, buildBriefing, hasBriefingToday, localizeAnalyses, localizeBriefing, OTHER_LANGS, modeInfo,
 } from './analyzer/index.js';
 import { BASE_LANG } from './sources.js';
 import { setMeta, pruneOld } from './db.js';
@@ -35,6 +35,8 @@ export function refresh({ analyze = true, briefing = 'if-missing' } = {}) {
     const cluster = clusterRecent(); // 사건 묶기는 영어 원문으로 → 번역 전에 해도 됨
     const translated = [await translateArticles(BASE_LANG)];
     const analysis = analyze ? await analyzePending() : null;
+    const judged = analyze ? await judgePending() : null; // 예전 가설 적중 판정
+    if (judged?.judged) console.log(`[가설 판정] ${judged.judged}건 판정`);
     let briefed = false;
     // 데모 브리핑은 비용이 없으니 새 번역이 들어오면 다시 만듦 (영어 제목이 남지 않게)
     const demoRetitle = modeInfo().mode !== 'ai' && translated[0].translated > 0;
