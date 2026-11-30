@@ -169,11 +169,12 @@ const pills = (countries, max = 6) => {
   const shown = countries.slice(0, max).map((c) => `<span class="pill">${esc(c.name)}</span>`).join('');
   return shown + (countries.length > max ? `<span class="pill">+${countries.length - max}</span>` : '');
 };
-// 중요도 1~3단계: 서버가 '보도한 나라 수 × 사건 유형 가중치'로 계산해 넣어 줌 (e.importance)
+// 중요도 1~3단계: AI 분석이 매긴 1~10점(e.importance_score)을 묶은 것. AI 분석 전이면 '보도한 나라 수 × 사건 유형 가중치' 규칙으로
 // (나라 수만 보면 영어권 매체가 함께 받는 연예·개인 사건이 '매우 중요'가 됐음)
 // 예전에 굳혀 둔 과거 뉴스 목록처럼 값이 없으면 나라 수로 대신
 const heatLevel = (e) => e.importance || (e.country_count >= 15 ? 3 : e.country_count >= 7 ? 2 : 1);
-const heat = (e) => { const l = heatLevel(e); return `<span class="heat h${l}" title="${esc(T.coverage_title(e.country_count))}"><span aria-hidden="true">${'🔥'.repeat(l)}</span> ${esc(T.heat[l - 1])}</span>`; };
+const heatTitle = (e) => (e.importance_reason ? `${T.imp_ai(e.importance_score)} · ${e.importance_reason}` : T.coverage_title(e.country_count));
+const heat = (e) => { const l = heatLevel(e); return `<span class="heat h${l}" title="${esc(heatTitle(e))}"><span aria-hidden="true">${'🔥'.repeat(l)}</span> ${esc(T.heat[l - 1])}</span>`; };
 const withLang = (href) => href; // 언어는 저장돼 있어 링크에 붙일 필요 없음
 
 // 사건 카드 (홈·지난 사건 공용). dayMeta가 있으면 '그날' 보도 수를 보여 줌
@@ -403,6 +404,7 @@ async function renderEvent() {
       <span class="region-tag" data-region="${esc(e.region)}">${esc(T.regions[e.region] || e.region)}</span>${e.category && T.cats[e.category] ? ` <span class="cat-tag">${esc(T.cats[e.category])}</span>` : ''}
       <h1>${esc(e.title)}</h1>
       <div class="stats">${heat(e)}<span><b>${e.country_count}</b>${esc(T.st_countries)}</span><span><b>${outlets}</b>${esc(T.st_outlets)}</span><span><b>${e.article_count}</b>${esc(T.st_articles)}</span>${e.read_min ? `<span title="${esc(T.read_title)}">⏱ ${esc(T.read_min(e.read_min))}</span>` : ''}<span>${esc(T.first_seen(fmtDay(e.first_seen)))}</span></div>
+      ${e.importance_reason ? `<p class="imp-reason"><b>${esc(T.imp_ai(e.importance_score))}</b> ${esc(e.importance_reason)}</p>` : ''}
       <div class="countries">${pills(e.countries, 20)}</div>
       <div class="ev-actions">
         <button type="button" class="btn ev-btn" id="ev-follow" aria-pressed="${isFollowing(e.id)}" title="${esc(T.follow_title)}"><span aria-hidden="true">${isFollowing(e.id) ? '★' : '☆'}</span> ${esc(isFollowing(e.id) ? T.following : T.follow)}</button>

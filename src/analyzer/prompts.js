@@ -46,6 +46,8 @@ export const EVENT_SCHEMA = obj({
   one_line: str,
   where: str,
   impact: str,
+  importance: { type: 'integer', enum: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
+  importance_reason: str,
   facts: { type: 'array', items: obj({ text: str, sources: strArr }) },
   stance_target: str,
   perspectives: { type: 'array', items: obj({ source_id: str, view: str, emphasis: str, stance: { type: 'string', enum: STANCES } }) },
@@ -69,6 +71,9 @@ export const FIELD_GUIDE = `필드 안내:
 - title: 사건을 한눈에 알 수 있는 한국어 제목 (30자 안팎)
 - one_line: 무슨 일인지 한 문장 요약
 - where: 사건이 일어난 곳 (나라·도시 이름, 짧게. 예: "폴란드 크라쿠프")
+- importance: 이 사건의 세계적 중요도 1~10. 기준: ① 영향받는 사람의 수와 범위(한 도시 < 한 나라 < 여러 나라 < 전 세계) ② 생명·안보·경제(물가·에너지·금융·공급망)에 주는 충격의 크기 ③ 앞으로 이어질 파장과 지속성 ④ 국제 질서·외교 관계에 주는 변화. 보도한 나라 수는 참고만 하고, 화제성·유명인 여부로 올리지 말 것
+  · 기준점: 9~10 전쟁 확전·대형 재난·세계 금융 충격 / 7~8 여러 나라에 영향을 주는 외교·안보·경제 사건 / 5~6 한 나라 안의 큰 사건이나 지역 분쟁 / 3~4 제한된 영향의 정치·사회 소식 / 1~2 연예·스포츠·가십 (사회적 파장이 크면 올릴 수 있음)
+- importance_reason: 그 점수를 준 이유 한 문장, "~해요" 체 (예: "호르무즈 해협 원유 수송이 40% 줄어 세계 기름값에 바로 영향을 줘요")
 - impact: '나한테 무슨 상관?' — 평범한 사람의 생활(물가·기름값·환율·여행·안전·일자리 등)에 줄 수 있는 영향 1~2문장. 특정 나라 독자를 가정하지 말 것. 영향이 작거나 불확실하면 솔직하게 그렇게 쓰고, 과장하지 말 것
 - facts: 확인된 사실 3~6개. sources에는 그 사실을 보도한 매체 id (기사 목록의 '매체 id' 그대로, 예: bbc)
 - stance_target: 매체들의 태도를 잴 대상 — 이 사건의 중심에 있는 사람·정부·결정을 구체적으로 (예: "헤르조그 대통령의 정부 구성 결정", "미국의 대중국 반도체 수출 규제"). 재난·사고처럼 평가할 대상이 없으면 빈 문자열

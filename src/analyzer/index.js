@@ -27,7 +27,8 @@ function bumpAiCount() {
 }
 const OTHER_LANGS = LANGS.filter((l) => l !== BASE_LANG);
 // 번역하면 안 되는 값: 매체 id, 가설 종류·확신도 코드, 사건 번호
-const KEEP = new Set(['sources', 'source_id', 'kind', 'confidence', 'stance', 'applicable', 'event_id']);
+// (plausibility·importance도 코드값이라 번역하면 화면이 '그럴듯함' 눈금·중요도를 못 읽음)
+const KEEP = new Set(['sources', 'source_id', 'kind', 'confidence', 'stance', 'applicable', 'event_id', 'plausibility', 'importance']);
 
 export function modeInfo() {
   return { mode: MODE, provider: PROVIDER, model: claude?.MODEL ?? null };
@@ -42,6 +43,8 @@ function needsAnalysis(e) {
   if (!getAnalysis(e.id, BASE_LANG)) return true;
   if (e.analysis_mode !== MODE) return true;
   if (MODE !== 'ai') return e.article_count > e.analyzed_article_count;
+  // 중요도(importance)를 매기기 전에 만든 AI 분석은 한 번 다시 분석 (중요도를 AI 판단으로 바꾸려고)
+  if (!Number.isInteger(JSON.parse(getAnalysis(e.id, BASE_LANG).json).importance)) return true;
   // AI: 새 기사가 2건 이상 늘었고, 마지막 분석 뒤 일정 시간이 지났을 때만 다시 분석
   const minutesSince = (Date.now() - Date.parse(e.analyzed_at || 0)) / 60000;
   return e.article_count - e.analyzed_article_count >= 2 && minutesSince >= REANALYZE_MIN;

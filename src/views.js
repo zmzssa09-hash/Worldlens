@@ -20,12 +20,22 @@ const KIND_WEIGHT = {
 };
 const importanceCache = new Map();
 export function importanceOf(e) {
-  const key = `${e.id}:${e.article_count}:${e.country_count}`;
+  // AI 분석이 매긴 중요도(1~10)가 있으면 그걸 씀. 없으면 '보도한 나라 수 × 사건 종류 가중치' 규칙으로
+  const base = getAnalysis(e.id, BASE_LANG);
+  const key = `${e.id}:${e.article_count}:${e.country_count}:${base?.created_at || ''}`;
   if (!importanceCache.has(key)) {
-    const arts = articlesForEvent(e.id);
-    const kind = guessImpact(arts, 'ko', guessCategory(arts)).kind;
-    const score = e.country_count * (KIND_WEIGHT[kind] ?? 0.7);
-    importanceCache.set(key, { kind, score, level: score >= 15 ? 3 : score >= 7 ? 2 : 1 });
+    let ai = null;
+    if (base?.mode === 'ai') { const n = parse(base.json, {}).importance; if (Number.isInteger(n) && n >= 1 && n <= 10) ai = n; }
+    if (ai) {
+      // 홈 정렬에 쓰는 점수: 규칙 점수와 섞여도 순서가 맞게 같은 눈금으로 (8점 ↔ 규칙 15점, 5점 ↔ 규칙 7점)
+      const score = ai < 5 ? ai * 1.4 : ai < 8 ? 7 + (ai - 5) * (8 / 3) : 15 + (ai - 8) * 5;
+      importanceCache.set(key, { kind: 'ai', score, level: ai >= 8 ? 3 : ai >= 5 ? 2 : 1, ai });
+    } else {
+      const arts = articlesForEvent(e.id);
+      const kind = guessImpact(arts, 'ko', guessCategory(arts)).kind;
+      const score = e.country_count * (KIND_WEIGHT[kind] ?? 0.7);
+      importanceCache.set(key, { kind, score, level: score >= 15 ? 3 : score >= 7 ? 2 : 1 });
+    }
   }
   return importanceCache.get(key);
 }
@@ -70,6 +80,8 @@ export function eventCard(e, lang) {
     region: e.region,
     category: guessCategory(arts),
     importance: importanceOf(e).level, // 1 주목 · 2 중요 · 3 매우 중요
+    importance_score: importanceOf(e).ai ?? null, // AI가 매긴 1~10 (없으면 null = 규칙으로 계산)
+    importance_reason: (importanceOf(e).ai && a?.data?.importance_reason) || null,
     article_count: e.article_count,
     outlet_count: e.outlet_count,
     country_count: e.country_count,

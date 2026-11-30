@@ -498,3 +498,7 @@ dialog.onboard .muted + .ob-sec { margin-top: 0; }
 
 /* ── 앱으로 설치 버튼 ── */
 .install-btn { position: fixed; right: 16px; bottom: 16px; z-index: 40; box-shadow: var(--shadow); background: var(--surface); }
+
+/* AI가 매긴 중요도와 이유 (사건 상세, 통계 줄 아래) */
+.imp-reason { margin: 8px 0 0; font-size: 0.875rem; color: var(--ink-2); line-height: 1.5; }
+.imp-reason b { color: var(--ink); margin-right: 4px; }
