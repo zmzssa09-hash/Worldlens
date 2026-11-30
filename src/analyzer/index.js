@@ -29,7 +29,7 @@ function bumpAiCount() {
 const OTHER_LANGS = LANGS.filter((l) => l !== BASE_LANG);
 // 번역하면 안 되는 값: 매체 id, 가설 종류·확신도 코드, 사건 번호
 // (plausibility·importance도 코드값이라 번역하면 화면이 '그럴듯함' 눈금·중요도를 못 읽음)
-const KEEP = new Set(['sources', 'source_id', 'kind', 'confidence', 'stance', 'applicable', 'event_id', 'plausibility', 'importance']);
+const KEEP = new Set(['sources', 'source_id', 'kind', 'confidence', 'stance', 'applicable', 'event_id', 'plausibility', 'importance', 'place_codes']);
 
 export function modeInfo() {
   return { mode: MODE, provider: PROVIDER, model: claude?.MODEL ?? null };

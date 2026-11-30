@@ -528,3 +528,29 @@ dialog.onboard .muted + .ob-sec { margin-top: 0; }
 /* 홈 '더 보기' (카드 60개씩) */
 .more-btn { grid-column: 1 / -1; justify-self: center; padding: 10px 22px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .more-btn:hover { border-color: var(--ink-3); }
+
+/* 세계 지도: 사건이 일어난 나라를 색 단계로 (m0 없음 → m4 8개 이상) */
+.map-box { margin-top: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px 12px; }
+.map-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.map-head h3 { margin: 0; font-size: 1rem; }
+.map-head .muted { font-size: 0.8125rem; }
+.wmap { display: block; width: 100%; height: auto; margin: 8px 0 4px; }
+.wmap path, .wmap circle { stroke: var(--surface); stroke-width: .5; transition: fill .15s; }
+.wmap .m0 { fill: var(--surface-2); }
+.wmap .m1 { fill: color-mix(in srgb, var(--accent) 25%, var(--surface-2)); }
+.wmap .m2 { fill: color-mix(in srgb, var(--accent) 45%, var(--surface-2)); }
+.wmap .m3 { fill: color-mix(in srgb, var(--accent) 68%, var(--surface-2)); }
+.wmap .m4 { fill: var(--accent); }
+.wmap [data-p] { cursor: pointer; }
+.wmap [data-p]:hover { stroke: var(--ink); stroke-width: 1; }
+.wmap .sel { fill: var(--warn); stroke: var(--ink); stroke-width: 1; }
+.wmap .mdot { stroke-width: 1; }
+.map-legend { display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--ink-3); margin-bottom: 8px; flex-wrap: wrap; }
+.map-legend span { margin-right: 4px; }
+.map-legend i { width: 14px; height: 10px; border-radius: 3px; display: inline-block; margin-left: 6px; }
+.map-legend i.m1 { background: color-mix(in srgb, var(--accent) 25%, var(--surface-2)); }
+.map-legend i.m2 { background: color-mix(in srgb, var(--accent) 45%, var(--surface-2)); }
+.map-legend i.m3 { background: color-mix(in srgb, var(--accent) 68%, var(--surface-2)); }
+.map-legend i.m4 { background: var(--accent); }
+.map-chips .chip.clear { color: var(--warn); }
+@media (max-width: 600px) { .map-box { padding: 12px 12px 10px; } .map-head .muted { font-size: 0.75rem; } }

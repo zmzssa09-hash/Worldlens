@@ -3,6 +3,7 @@ import { db, listEvents, getEvent, articlesForEvent, getAnalysis, getBriefing, g
 import { modeInfo, todayKey, localTitle } from './analyzer/index.js';
 import { SOURCES, SOURCE_BY_ID, LANGS, BASE_LANG, countryName, outletName } from './sources.js';
 import { guessCategory } from './category.js';
+import { placeCodes } from './places.js';
 import { cleanSummary } from './textclean.js';
 import { guessImpact } from './analyzer/impact.js';
 import { MANUAL_HYPOTHESES } from './manual-hypotheses.js';
@@ -86,6 +87,7 @@ export function eventCard(e, lang) {
     outlet_count: e.outlet_count,
     country_count: e.country_count,
     countries: countries.map((code) => ({ code, name: countryName(code, lang) })),
+    places: placeCodes(parse(getAnalysis(e.id, BASE_LANG)?.json, null), e.title), // 사건이 일어난 나라 (세계 지도용, 보도한 나라와 다름)
     first_seen: e.first_seen,
     last_updated: e.last_updated,
     analysis_mode: a?.mode ?? null,

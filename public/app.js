@@ -199,6 +199,29 @@ let currentHeat = 0;
 const PAGE = 60;
 let showLimit = PAGE;
 let lastFilterKey = '';
+// ── 세계 지도: 사건이 '일어난' 나라를 색으로 (진할수록 사건이 많음). 누르면 그 나라 사건만 ──
+// 나라 모양은 /world-map.json (Natural Earth 1:110m, 한 번 만들어 둔 파일). 작은 나라(싱가포르·홍콩 등)는 점
+let currentPlace = '';
+let worldMapP = null;
+const loadMap = () => (worldMapP ||= getJson('/world-map.json').catch(() => null));
+const placeName = (c) => { try { return new Intl.DisplayNames([LOCALE()], { type: 'region' }).of(c) || c; } catch { return c; } };
+const mapStep = (n) => (n >= 8 ? 4 : n >= 4 ? 3 : n >= 2 ? 2 : n >= 1 ? 1 : 0);
+function mapHtml(m, counts) {
+  const tip = (c) => `<title>${esc(T.map_tip(placeName(c), counts[c] || 0))}</title>`;
+  const cls = (c) => `m${mapStep(counts[c] || 0)}${c === currentPlace ? ' sel' : ''}`;
+  const paths = Object.entries(m.paths).map(([c, d]) => `<path d="${d}" class="${cls(c)}"${counts[c] ? ` data-p="${c}"` : ''}>${tip(c)}</path>`).join('');
+  const dots = Object.entries(m.dots).filter(([c]) => counts[c]).map(([c, [x, y]]) => `<circle cx="${x}" cy="${y}" r="4.5" class="${cls(c)} mdot" data-p="${c}">${tip(c)}</circle>`).join('');
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  return `<div class="map-box">
+    <div class="map-head"><h3>${esc(T.map_title)}</h3><span class="muted">${esc(T.map_note)}</span></div>
+    <svg class="wmap" viewBox="0 0 ${m.w} ${m.h}" role="img" aria-label="${esc(T.map_title)}">${paths}${dots}</svg>
+    <div class="map-legend" aria-hidden="true"><span>${esc(T.map_legend)}</span>${['1', '2–3', '4–7', '8+'].map((t, i) => `<i class="m${i + 1}"></i>${t}`).join('')}</div>
+    ${top.length ? `<div class="chips map-chips" role="group" aria-label="${esc(T.map_top)}"><span class="chips-label">${esc(T.map_top)}</span>
+      ${currentPlace && !top.some(([c]) => c === currentPlace) ? `<button class="chip placef" data-p="${currentPlace}" aria-pressed="true">${esc(placeName(currentPlace))} <span class="c">${counts[currentPlace] || 0}</span></button>` : ''}
+      ${top.map(([c, n]) => `<button class="chip placef" data-p="${c}" aria-pressed="${c === currentPlace}">${esc(placeName(c))} <span class="c">${n}</span></button>`).join('')}
+      ${currentPlace ? `<button class="chip placef clear" data-p="">✕ ${esc(T.map_clear)}</button>` : ''}</div>` : ''}
+  </div>`;
+}
 // 검색: 띄어 쓴 낱말이 모두 들어간 사건만 (제목·한 줄 요약·영어 원문 제목·나라·지역·주제에서 찾음)
 let searchQ = new URLSearchParams(location.search).get('q') || '';
 let homeCache = null; // 검색어를 칠 때마다 파일을 다시 받지 않도록 마지막 데이터를 기억
@@ -239,8 +262,8 @@ const CAT_ORDER = ['politics', 'conflict', 'economy', 'tech', 'climate', 'health
 const ORDER = ['asia', 'europe', 'middle-east', 'americas', 'africa', 'oceania', 'global'];
 async function renderHome(useCache = false) {
   setupSearch();
-  if (!useCache || !homeCache) homeCache = await Promise.all([api.briefing(), api.events()]);
-  const [briefing, all] = homeCache;
+  if (!useCache || !homeCache) homeCache = await Promise.all([api.briefing(), api.events(), loadMap()]);
+  const [briefing, all, worldMap] = homeCache;
   const inRegion = currentRegion ? all.events.filter((e) => e.region === currentRegion) : all.events;
   const catCounts = {};
   for (const e of inRegion) catCounts[e.category] = (catCounts[e.category] || 0) + 1;
@@ -249,7 +272,12 @@ async function renderHome(useCache = false) {
   document.body.classList.toggle('searching', words.length > 0); // 검색 중에는 요약·브리핑을 숨겨 결과가 바로 보이게
   const inCat = currentCat ? inRegion.filter((e) => e.category === currentCat) : inRegion;
   const heatCount = (lv) => inCat.filter((e) => heatLevel(e) === lv).length;
-  const picked = inCat.filter((e) => !currentHeat || heatLevel(e) === currentHeat).filter((e) => !words.length || matchesSearch(e, words));
+  const beforePlace = inCat.filter((e) => !currentHeat || heatLevel(e) === currentHeat).filter((e) => !words.length || matchesSearch(e, words));
+  // 지도 숫자: 다른 필터는 다 적용하고 나라만 빼고 셈 → 지도에서 다른 나라를 눌러도 숫자가 그대로
+  const placeCounts = {};
+  for (const e of beforePlace) for (const c of e.places || []) placeCounts[c] = (placeCounts[c] || 0) + 1;
+  if (currentPlace && !placeCounts[currentPlace]) currentPlace = '';
+  const picked = currentPlace ? beforePlace.filter((e) => (e.places || []).includes(currentPlace)) : beforePlace;
   const data = { region_counts: all.region_counts, events: picked }; // 관심사 순서로 정렬한 뒤 60개로 자름 (아래)
   const s = window.__status;
   const today = new Date().toLocaleDateString(LOCALE(), { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
@@ -316,13 +344,22 @@ async function renderHome(useCache = false) {
       <button class="chip heatf" aria-pressed="${currentHeat === 3}" data-h="3">🔥🔥🔥 ${esc(T.heat[2])} <span class="c">${heatCount(3)}</span></button>
       <button class="chip heatf" aria-pressed="${currentHeat === 2}" data-h="2">🔥🔥 ${esc(T.heat[1])} <span class="c">${heatCount(2)}</span></button>
       <button class="chip heatf" aria-pressed="${currentHeat === 1}" data-h="1">🔥 ${esc(T.heat[0])} <span class="c">${heatCount(1)}</span></button>
-    </div>` : '';
+    </div>
+    ${worldMap ? mapHtml(worldMap, placeCounts) : ''}` : '';
   $('#world').querySelectorAll('.chip.heatf').forEach((c) => c.addEventListener('click', () => { currentHeat = Number(c.dataset.h); renderHome(); }));
-  $('#world').querySelectorAll('.chip:not(.cat):not(.heatf)').forEach((c) => c.addEventListener('click', () => { currentRegion = c.dataset.r; renderHome(); }));
+  $('#world').querySelectorAll('.chip:not(.cat):not(.heatf):not(.placef)').forEach((c) => c.addEventListener('click', () => { currentRegion = c.dataset.r; renderHome(); }));
   $('#world').querySelectorAll('.chip.cat').forEach((c) => c.addEventListener('click', () => { currentCat = c.dataset.c; renderHome(); }));
+  // 지도·나라 버튼: 같은 나라를 다시 누르면 해제
+  $('#world').querySelector('.map-box')?.addEventListener('click', (ev) => {
+    const el = ev.target.closest('[data-p]');
+    if (!el) return;
+    const p = el.dataset.p;
+    currentPlace = !p || p === currentPlace ? '' : p;
+    renderHome(true);
+  });
 
   $('#events-title').textContent = words.length ? T.search_title(searchQ, picked.length)
-    : (currentRegion ? T.events_region(T.regions[currentRegion]) : T.events_title) + (currentCat ? ` · ${T.cats[currentCat]}` : '') + (currentHeat ? ` · ${T.heat[currentHeat - 1]}` : '');
+    : (currentRegion ? T.events_region(T.regions[currentRegion]) : T.events_title) + (currentCat ? ` · ${T.cats[currentCat]}` : '') + (currentHeat ? ` · ${T.heat[currentHeat - 1]}` : '') + (currentPlace ? ` · ${placeName(currentPlace)}` : '');
   $('#sort-note').textContent = T.sort_note;
   // 관심 지역: 그 지역 사건을 앞으로 (전체 보기일 때만)
   const favs = FAV || [];
@@ -338,7 +375,7 @@ async function renderHome(useCache = false) {
     data.events = data.events.map((e, i) => [e, i]).sort((x, y) => favScore(y[0]) - favScore(x[0]) || x[1] - y[1]).map(([e]) => e);
   }
   // 필터·검색이 바뀌면 다시 60개부터
-  const filterKey = [currentRegion, currentCat, currentHeat, searchQ].join('|');
+  const filterKey = [currentRegion, currentCat, currentHeat, currentPlace, searchQ].join('|');
   if (filterKey !== lastFilterKey) { showLimit = PAGE; lastFilterKey = filterKey; }
   const totalPicked = data.events.length;
   data.events = data.events.slice(0, showLimit);

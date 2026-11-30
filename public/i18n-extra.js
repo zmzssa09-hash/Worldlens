@@ -36,6 +36,7 @@
       more_btn: (n, r) => `${n}개 더 보기 (남은 ${r}개)`,
       rel_title: '이어진 사건', rel_back: '이 사건과 이어진 앞뒤 사건이에요', chk_title: '처음 세운 추리, 맞았을까?', verdict: { 적중: '적중', 빗나감: '빗나감' }, chk_pending: (n, d) => `${d}에 세운 추리 ${n}개는 아직 판정 전이에요. 새 보도가 쌓이면 AI가 맞았는지 확인해요.`, hit_rate: (p, n) => `WorldLens 추리 적중률 ${p}% (판정 ${n}건)`,
       heat_label: '중요도', heat_filter: '중요도 필터', heat_up: (h) => `${h} 이상`,
+      map_title: '지도로 보기', map_note: '사건이 일어난 나라예요. 색이 진할수록 사건이 많아요. 누르면 그 나라 사건만 보여 드려요.', map_tip: (c, n) => `${c} · 사건 ${n}개`, map_legend: '사건 수', map_top: '많이 나온 나라', map_clear: '나라 선택 해제',
     },
     en: {
       q_eyebrow: '30-second summary', q_title: '3 things to know about the world today',
@@ -71,6 +72,7 @@
       more_btn: (n, r) => `Show ${n} more (${r} left)`,
       rel_title: 'Linked events', rel_back: 'An event connected to this one', chk_title: 'Did the first theories hold up?', verdict: { 적중: 'Confirmed', 빗나감: 'Missed' }, chk_pending: (n, d) => `${n} theor${n > 1 ? 'ies' : 'y'} from ${d} not judged yet. The AI checks them as new reports come in.`, hit_rate: (p, n) => `WorldLens theory hit rate ${p}% (${n} judged)`,
       heat_label: 'Importance', heat_filter: 'Importance filter', heat_up: (h) => `${h} or higher`,
+      map_title: 'World map', map_note: 'Where events are happening. Darker means more events. Tap a country to see only its events.', map_tip: (c, n) => `${c} · ${n} event${n === 1 ? '' : 's'}`, map_legend: 'Events', map_top: 'Most events', map_clear: 'Clear country',
     },
     ja: {
       q_eyebrow: '30秒まとめ', q_title: '今日、世界で知っておきたい3つのこと',
@@ -106,6 +108,7 @@
       more_btn: (n, r) => `さらに${n}件表示（残り${r}件）`,
       rel_title: 'つながる出来事', rel_back: 'この出来事とつながる前後の出来事です', chk_title: '最初の推理は当たった？', verdict: { 적중: '的中', 빗나감: '外れ' }, chk_pending: (n, d) => `${d}に立てた推理${n}件はまだ判定前です。新しい報道が集まるとAIが確かめます。`, hit_rate: (p, n) => `WorldLens推理の的中率 ${p}%（判定${n}件）`,
       heat_label: '重要度', heat_filter: '重要度で絞り込み', heat_up: (h) => `${h}以上`,
+      map_title: '地図で見る', map_note: '出来事が起きた国です。色が濃いほど件数が多く、国を押すとその国の出来事だけを表示します。', map_tip: (c, n) => `${c}・${n}件`, map_legend: '件数', map_top: '件数が多い国', map_clear: '国の選択を解除',
     },
     zh: {
       q_eyebrow: '30秒速览', q_title: '今天必须知道的3件世界大事',
@@ -141,6 +144,7 @@
       more_btn: (n, r) => `再显示 ${n} 条（还剩 ${r} 条）`,
       rel_title: '相关联的事件', rel_back: '与此事前后相连的事件', chk_title: '最初的推理准吗？', verdict: { 적중: '命中', 빗나감: '落空' }, chk_pending: (n, d) => `${d}提出的${n}条推理尚未判定，新报道积累后 AI 会核对。`, hit_rate: (p, n) => `WorldLens 推理命中率 ${p}%（已判定 ${n} 条）`,
       heat_label: '重要度', heat_filter: '重要度筛选', heat_up: (h) => `${h}及以上`,
+      map_title: '地图浏览', map_note: '事件发生的国家。颜色越深事件越多，点击国家只看该国事件。', map_tip: (c, n) => `${c} · ${n} 个事件`, map_legend: '事件数', map_top: '事件最多的国家', map_clear: '取消选择国家',
     },
     fr: {
       q_eyebrow: 'Résumé en 30 secondes', q_title: '3 choses à savoir sur le monde aujourd’hui',
@@ -176,6 +180,7 @@
       more_btn: (n, r) => `Afficher ${n} de plus (${r} restants)`,
       rel_title: 'Événements liés', rel_back: 'Un événement lié à celui-ci', chk_title: 'Les premières hypothèses se sont-elles vérifiées ?', verdict: { 적중: 'Vérifiée', 빗나감: 'Démentie' }, chk_pending: (n, d) => `${n} hypothèse${n > 1 ? 's' : ''} du ${d} pas encore jugée${n > 1 ? 's' : ''}. L’IA vérifie à mesure que de nouveaux articles arrivent.`, hit_rate: (p, n) => `Taux de réussite des hypothèses WorldLens : ${p} % (${n} jugées)`,
       heat_label: 'Importance', heat_filter: 'Filtre par importance', heat_up: (h) => `${h} et plus`,
+      map_title: 'Carte du monde', map_note: 'Pays où se produisent les événements. Plus la couleur est foncée, plus il y en a. Touchez un pays pour ne voir que ses événements.', map_tip: (c, n) => `${c} · ${n} événement${n > 1 ? 's' : ''}`, map_legend: 'Événements', map_top: 'Pays les plus présents', map_clear: 'Effacer le pays',
     },
   };
   for (const [lang, strings] of Object.entries(X)) Object.assign(window.WL_I18N[lang], strings);
