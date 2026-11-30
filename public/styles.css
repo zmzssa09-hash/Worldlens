@@ -524,3 +524,7 @@ dialog.onboard .muted + .ob-sec { margin-top: 0; }
 .chk-t { font-weight: 600; }
 .chk-n { font-size: 0.875rem; color: var(--ink-2); }
 .checks .muted { margin: 0; font-size: 0.8438rem; }
+
+/* 홈 '더 보기' (카드 60개씩) */
+.more-btn { grid-column: 1 / -1; justify-self: center; padding: 10px 22px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.more-btn:hover { border-color: var(--ink-3); }

@@ -195,6 +195,10 @@ let currentRegion = '';
 let currentCat = '';
 // 중요도 필터: 0 전체 · 3 '매우 중요'만 · 2 '중요'만 · 1 '주목'만 (버튼마다 그 단계만 남김)
 let currentHeat = 0;
+// 홈 카드는 60개씩 보여 주고 '더 보기'로 60개씩 더 (필터 숫자와 실제 목록 수가 어긋나 보이던 문제)
+const PAGE = 60;
+let showLimit = PAGE;
+let lastFilterKey = '';
 // 검색: 띄어 쓴 낱말이 모두 들어간 사건만 (제목·한 줄 요약·영어 원문 제목·나라·지역·주제에서 찾음)
 let searchQ = new URLSearchParams(location.search).get('q') || '';
 let homeCache = null; // 검색어를 칠 때마다 파일을 다시 받지 않도록 마지막 데이터를 기억
@@ -333,7 +337,11 @@ async function renderHome(useCache = false) {
   if (favs.length || favCats.length) {
     data.events = data.events.map((e, i) => [e, i]).sort((x, y) => favScore(y[0]) - favScore(x[0]) || x[1] - y[1]).map(([e]) => e);
   }
-  data.events = data.events.slice(0, 60);
+  // 필터·검색이 바뀌면 다시 60개부터
+  const filterKey = [currentRegion, currentCat, currentHeat, searchQ].join('|');
+  if (filterKey !== lastFilterKey) { showLimit = PAGE; lastFilterKey = filterKey; }
+  const totalPicked = data.events.length;
+  data.events = data.events.slice(0, showLimit);
   const grid = $('#events');
   if (!data.events.length && words.length) {
     grid.innerHTML = `<div class="empty" style="grid-column:1/-1">${esc(T.search_none(searchQ))}</div>`;
@@ -345,8 +353,11 @@ async function renderHome(useCache = false) {
       : `<div class="empty" style="grid-column:1/-1">${esc(T.empty_none)}</div>`;
     return;
   }
+  const rest = totalPicked - data.events.length;
   grid.innerHTML = data.events.map((e) => cardHtml(e, { fav: favScore(e) > 0 })).join('')
+    + (rest > 0 ? `<button type="button" class="more-btn" id="more-btn">${esc(T.more_btn(Math.min(PAGE, rest), rest))}</button>` : '')
     + (words.length ? '' : `<a class="archive-link" href="/archive">${esc(T.ar_more)}</a>`);
+  $('#more-btn')?.addEventListener('click', () => { showLimit += PAGE; renderHome(true); });
   // 처음 온 사람: 관심 지역 고르기
   // (?nolive 화면 캡처 모드에서는 &onboard가 있을 때만)
   const qs = new URLSearchParams(location.search);
