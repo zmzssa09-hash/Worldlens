@@ -193,7 +193,7 @@ function cardHtml(e, { fav = false, dayMeta = false, date = '' } = {}) {
 // ── 홈 ──
 let currentRegion = '';
 let currentCat = '';
-// 중요도 필터: 0 전체 · 2 '중요' 이상 · 3 '매우 중요'만 (바쁜 사람은 큰 뉴스만 보고 끝낼 수 있게)
+// 중요도 필터: 0 전체 · 3 '매우 중요'만 · 2 '중요'만 (버튼마다 그 단계만 남김)
 let currentHeat = 0;
 // 검색: 띄어 쓴 낱말이 모두 들어간 사건만 (제목·한 줄 요약·영어 원문 제목·나라·지역·주제에서 찾음)
 let searchQ = new URLSearchParams(location.search).get('q') || '';
@@ -244,8 +244,8 @@ async function renderHome(useCache = false) {
   const words = norm(searchQ).split(/\s+/).filter(Boolean);
   document.body.classList.toggle('searching', words.length > 0); // 검색 중에는 요약·브리핑을 숨겨 결과가 바로 보이게
   const inCat = currentCat ? inRegion.filter((e) => e.category === currentCat) : inRegion;
-  const heatCount = (min) => inCat.filter((e) => heatLevel(e) >= min).length;
-  const picked = inCat.filter((e) => !currentHeat || heatLevel(e) >= currentHeat).filter((e) => !words.length || matchesSearch(e, words));
+  const heatCount = (lv) => inCat.filter((e) => heatLevel(e) === lv).length;
+  const picked = inCat.filter((e) => !currentHeat || heatLevel(e) === currentHeat).filter((e) => !words.length || matchesSearch(e, words));
   const data = { region_counts: all.region_counts, events: picked }; // 관심사 순서로 정렬한 뒤 60개로 자름 (아래)
   const s = window.__status;
   const today = new Date().toLocaleDateString(LOCALE(), { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
@@ -310,14 +310,14 @@ async function renderHome(useCache = false) {
       <span class="chips-label">${esc(T.heat_label)}</span>
       <button class="chip heatf" aria-pressed="${!currentHeat}" data-h="0">${esc(T.all)} <span class="c">${inCat.length}</span></button>
       <button class="chip heatf" aria-pressed="${currentHeat === 3}" data-h="3">🔥🔥🔥 ${esc(T.heat[2])} <span class="c">${heatCount(3)}</span></button>
-      <button class="chip heatf" aria-pressed="${currentHeat === 2}" data-h="2">🔥🔥 ${esc(T.heat_up(T.heat[1]))} <span class="c">${heatCount(2)}</span></button>
+      <button class="chip heatf" aria-pressed="${currentHeat === 2}" data-h="2">🔥🔥 ${esc(T.heat[1])} <span class="c">${heatCount(2)}</span></button>
     </div>` : '';
   $('#world').querySelectorAll('.chip.heatf').forEach((c) => c.addEventListener('click', () => { currentHeat = Number(c.dataset.h); renderHome(); }));
   $('#world').querySelectorAll('.chip:not(.cat):not(.heatf)').forEach((c) => c.addEventListener('click', () => { currentRegion = c.dataset.r; renderHome(); }));
   $('#world').querySelectorAll('.chip.cat').forEach((c) => c.addEventListener('click', () => { currentCat = c.dataset.c; renderHome(); }));
 
   $('#events-title').textContent = words.length ? T.search_title(searchQ, picked.length)
-    : (currentRegion ? T.events_region(T.regions[currentRegion]) : T.events_title) + (currentCat ? ` · ${T.cats[currentCat]}` : '') + (currentHeat ? ` · ${currentHeat === 3 ? T.heat[2] : T.heat_up(T.heat[1])}` : '');
+    : (currentRegion ? T.events_region(T.regions[currentRegion]) : T.events_title) + (currentCat ? ` · ${T.cats[currentCat]}` : '') + (currentHeat ? ` · ${T.heat[currentHeat - 1]}` : '');
   $('#sort-note').textContent = T.sort_note;
   // 관심 지역: 그 지역 사건을 앞으로 (전체 보기일 때만)
   const favs = FAV || [];
