@@ -193,7 +193,7 @@ function cardHtml(e, { fav = false, dayMeta = false, date = '' } = {}) {
 // ── 홈 ──
 let currentRegion = '';
 let currentCat = '';
-// 중요도 필터: 0 전체 · 3 '매우 중요'만 · 2 '중요'만 (버튼마다 그 단계만 남김)
+// 중요도 필터: 0 전체 · 3 '매우 중요'만 · 2 '중요'만 · 1 '주목'만 (버튼마다 그 단계만 남김)
 let currentHeat = 0;
 // 검색: 띄어 쓴 낱말이 모두 들어간 사건만 (제목·한 줄 요약·영어 원문 제목·나라·지역·주제에서 찾음)
 let searchQ = new URLSearchParams(location.search).get('q') || '';
@@ -311,6 +311,7 @@ async function renderHome(useCache = false) {
       <button class="chip heatf" aria-pressed="${!currentHeat}" data-h="0">${esc(T.all)} <span class="c">${inCat.length}</span></button>
       <button class="chip heatf" aria-pressed="${currentHeat === 3}" data-h="3">🔥🔥🔥 ${esc(T.heat[2])} <span class="c">${heatCount(3)}</span></button>
       <button class="chip heatf" aria-pressed="${currentHeat === 2}" data-h="2">🔥🔥 ${esc(T.heat[1])} <span class="c">${heatCount(2)}</span></button>
+      <button class="chip heatf" aria-pressed="${currentHeat === 1}" data-h="1">🔥 ${esc(T.heat[0])} <span class="c">${heatCount(1)}</span></button>
     </div>` : '';
   $('#world').querySelectorAll('.chip.heatf').forEach((c) => c.addEventListener('click', () => { currentHeat = Number(c.dataset.h); renderHome(); }));
   $('#world').querySelectorAll('.chip:not(.cat):not(.heatf)').forEach((c) => c.addEventListener('click', () => { currentRegion = c.dataset.r; renderHome(); }));
